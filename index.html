@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>اختبار الكيمياء العضوية - بحث الأغوال</title>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --success: #27ae60;
+            --error: #c0392b;
+            --bg: #f4f6f7;
+            --glass: rgba(255, 255, 255, 0.95);
+        }
+
+        * { box-sizing: border-box; font-family: 'Tajawal', sans-serif; }
+        body { margin: 0; padding: 0; background: var(--bg); display: flex; justify-content: center; min-height: 100vh; align-items: center; color: var(--primary); }
+        
+        .container {
+            width: 95%; max-width: 800px; background: var(--glass);
+            border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 30px; position: relative; overflow: hidden;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+
+        h1, h2 { text-align: center; color: var(--primary); margin-bottom: 20px; }
+        
+        /* Start Screen */
+        .start-screen { text-align: center; }
+        .mode-select { margin: 20px 0; }
+        .btn {
+            background: var(--primary); color: white; border: none;
+            padding: 12px 30px; border-radius: 50px; font-size: 1.1em;
+            cursor: pointer; transition: 0.3s; margin: 10px;
+            box-shadow: 0 4px 15px rgba(44, 62, 80, 0.2);
+        }
+        .btn:hover { transform: translateY(-2px); background: var(--accent); }
+        
+        /* Quiz Interface */
+        .quiz-container { display: none; }
+        .timer-bar { height: 6px; background: #e0e0e0; border-radius: 3px; margin-bottom: 20px; overflow: hidden; }
+        .timer-fill { height: 100%; background: var(--accent); width: 100%; transition: width 1s linear; }
+        
+        .question-card { margin-bottom: 25px; animation: fadeIn 0.5s; }
+        .q-text { font-size: 1.3em; font-weight: 700; margin-bottom: 20px; line-height: 1.6; }
+        .q-type { font-size: 0.9em; color: var(--accent); font-weight: bold; margin-bottom: 10px; display: block; }
+        
+        .options { display: grid; gap: 10px; }
+        .option {
+            background: white; border: 2px solid #e0e0e0; padding: 15px;
+            border-radius: 12px; cursor: pointer; transition: 0.2s;
+            font-size: 1.1em; display: flex; align-items: center;
+        }
+        .option:hover { border-color: var(--accent); background: #f8fbff; }
+        .option.selected { border-color: var(--primary); background: #edf2f7; font-weight: bold; }
+        
+        /* Input for text answers */
+        .text-input {
+            width: 100%; padding: 15px; border: 2px solid #e0e0e0;
+            border-radius: 12px; font-size: 1.1em; outline: none;
+        }
+        .text-input:focus { border-color: var(--accent); }
+
+        /* Canvas for Drawing (Visual only) */
+        .drawing-area {
+            border: 2px dashed #bdc3c7; border-radius: 10px;
+            margin: 15px 0; text-align: center; background: #fff;
+        }
+        canvas { touch-action: none; cursor: crosshair; }
+
+        /* Results */
+        .result-screen { display: none; }
+        .score-circle {
+            width: 150px; height: 150px; border-radius: 50%;
+            background: conic-gradient(var(--success) 0%, #e0e0e0 0);
+            margin: 0 auto 20px; display: flex; justify-content: center; align-items: center;
+            font-size: 2em; font-weight: bold; color: var(--primary);
+            position: relative;
+        }
+        .score-circle::before {
+            content: ''; position: absolute; width: 130px; height: 130px;
+            background: var(--glass); border-radius: 50%;
+        }
+        .score-text { position: absolute; z-index: 2; }
+        
+        .review-section { margin-top: 30px; max-height: 500px; overflow-y: auto; }
+        .review-item {
+            background: white; padding: 15px; border-radius: 10px;
+            margin-bottom: 15px; border-right: 5px solid #ccc;
+        }
+        .review-item.correct { border-right-color: var(--success); }
+        .review-item.wrong { border-right-color: var(--error); }
+        .explanation { margin-top: 10px; font-size: 0.9em; color: #555; background: #fff3cd; padding: 10px; border-radius: 5px; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Chemical Formula Styling */
+        .chem { direction: ltr; display: inline-block; font-family: 'Times New Roman', serif; }
+        sub { font-size: 0.7em; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="start-screen" class="start-screen">
+        <h1>اختبار الكيمياء العضوية (الأغوال)</h1>
+        <p style="font-size: 1.1em; color: #7f8c8d;">أسئلة شاملة للمفاهيم، التسميات، التفاعلات، والمسائل.</p>
+        
+        <div class="mode-select">
+            <h3>اختر نظام الوقت:</h3>
+            <label class="option" onclick="selectTimeMode('global')">
+                <input type="radio" name="timeMode" value="global" checked>
+                <span style="margin-right: 10px;">اختبار كامل (40 دقيقة)</span>
+            </label>
+            <label class="option" onclick="selectTimeMode('perQ')">
+                <input type="radio" name="timeMode" value="perQ">
+                <span style="margin-right: 10px;">موقوت لكل سؤال (1.5 دقيقة)</span>
+            </label>
+        </div>
+
+        <button class="btn" onclick="startQuiz()">ابدأ الاختبار</button>
+    </div>
+
+    <div id="quiz-container" class="quiz-container">
+        <div class="timer-bar"><div id="timer-fill" class="timer-fill"></div></div>
+        <div id="timer-text" style="text-align: left; margin-bottom: 10px; font-weight: bold;"></div>
+        
+        <div id="question-area">
+            </div>
+
+        <div style="text-align: center; margin-top: 20px;">
+            <button class="btn" onclick="nextQuestion()">التالي</button>
+        </div>
+    </div>
+
+    <div id="result-screen" class="result-screen">
+        <h2>نتيجة الاختبار</h2>
+        <div class="score-circle" id="score-circle">
+            <span class="score-text" id="final-score">0/30</span>
+        </div>
+        <h3 id="percent-text" style="text-align: center;"></h3>
+        
+        <div class="review-section" id="review-container">
+            </div>
+    </div>
+</div>
+
+<script>
+    // --- Configuration ---
+    const TELEGRAM_BOT_TOKEN = "7871789613:AAE0b23Js_8QoLV0iiqITSF5s3Pm78ki5rY";
+    const TELEGRAM_CHAT_ID = "6098151366";
+
+    // --- Questions Database (Hard/Professional) ---
+    // Types: mcq, text, draw-select (simulate drawing by selecting correct structure)
+    const questions = [
+        {
+            type: "mcq",
+            text: "لديك مركب 2-ميتيل بوتان-2-ول. عند أكسدته باستخدام K₂Cr₂O₇ في وسط حمضي، ما هو الناتج المتوقع؟",
+            options: ["بوتانون", "ألدهيد", "حمض كربوكسيلي", "لا يحدث تفاعل"],
+            correct: 3,
+            explanation: "المركب هو غول ثالثي (ذرة الكربون المتصلة بـ OH مرتبطة بـ 3 ذرات كربون). الغولات الثالثية لا تتأكسد في الشروط العادية لعدم وجود هيدروجين على ذرة الكربون الوظيفية.",
+            score: 1
+        },
+        {
+            type: "mcq",
+            text: "رتب المركبات التالية تصاعدياً حسب درجة غليانها: <br><span class='chem'>A: C₂H₅OH, B: CH₃OCH₃, C: C₃H₈</span>",
+            options: ["C < B < A", "A < B < C", "B < C < A", "C < A < B"],
+            correct: 0,
+            explanation: "الأغوال (A) تشكل روابط هيدروجينية قوية (أعلى غليان). الإيترات (B) قطبية ولكن لا تشكل روابط هيدروجينية بين جزيئاتها. الألكانات (C) غير قطبية (أدنى غليان).",
+            score: 1
+        },
+        {
+            type: "text",
+            text: "اكتب اسم المركب التالي حسب الاتحاد الدولي IUPAC: <br><span class='chem'>CH₃-CH(CH₃)-CH₂-CH(OH)-CH₃</span>",
+            answer: "4-ميتيل بنتان-2-ول",
+            explanation: "نختار أطول سلسلة كربونية تحوي الزمرة الوظيفية (5 ذرات = بنتان). نرقم من الطرف الأقرب للزمرة (-OH) فتأخذ الرقم 2. الجذر الميتيلي يقع عند ذرة الكربون 4.",
+            score: 2 // Higher score for writing
+        },
+        {
+            type: "mcq",
+            text: "عند بلمهة (نزع الماء) من البوتان-2-ول بوجود حمض الكبريت المركز وتسخين لـ 170°C، يكون الناتج الرئيسي حسب قاعدة زايتسيف هو:",
+            options: ["بوت-1-ن", "بوت-2-ن", "إيتر ثنائي البوتيل", "بوتانون"],
+            correct: 1,
+            explanation: "قاعدة زايتسيف: يتم نزع الهيدروجين من ذرة الكربون المجاورة الأفقر بالهيدروجين لتشكيل الألكن الأكثر ثباتاً (الأكثر تفرعاً حول الرابطة المضاعفة).",
+            score: 1
+        },
+        {
+            type: "mcq",
+            text: "ما هي الصيغة العامة للأغوال المشبعة أحادية الوظيفة؟",
+            options: ["CnH2nO", "CnH2n+2O", "CnH2n+1O", "CnH2n-2O"],
+            correct: 1,
+            explanation: "الصيغة العامة للألكان CnH2n+2، وبدخول الأكسجين تصبح CnH2n+2O أو R-OH حيث R جذر ألكيلي CnH2n+1.",
+            score: 1
+        },
+        {
+            type: "mcq",
+            text: "علل: تتناقص مزوجية الأغوال في الماء مع ازدياد كتلتها الجزيئية.",
+            options: ["بسبب زيادة تأثير الزمرة القطبية OH", "بسبب زيادة تأثير الجزء الهيدروكربوني الكاره للماء", "بسبب نقص الروابط الهيدروجينية", "بسبب زيادة درجة الغليان"],
+            correct: 1,
+            explanation: "كلما زادت الكتلة الجزيئية (طال السلسلة الكربونية)، يزداد تأثير الجزء غير القطبي (الكاره للماء) على حساب الزمرة القطبية المحبة للماء.",
+            score: 2
+        },
+        {
+            type: "mcq",
+            text: "يتفاعل الإيتانول مع الصوديوم وينطلق غاز الهيدروجين. أي من العبارات التالية صحيحة؟",
+            options: ["يسلك الإيتانول سلوك حمض ضعيف جداً", "يسلك الإيتانول سلوك أساس قوي", "يتشكل راسب من إيتانوات الصوديوم", "لا ينطلق غاز، بل يتشكل ماء"],
+            correct: 0,
+            explanation: "التفاعل هو: 2R-OH + 2Na → 2R-ONa + H2. استبدال الهيدروجين بالمعدن يدل على صفة حمضية ضعيفة جداً للأغوال.",
+            score: 1
+        },
+        {
+            type: "text",
+            text: "اكتب معادلة الأكسدة التامة لـ 1-بروبانول باستخدام مؤكسد قوي، واكتب اسم المركب العضوي النهائي.",
+            answer: "حمض البروبانوئيك", // Keyword check
+            explanation: "الغول الأولي (1-بروبانول) يتأكسد لمرحلة ألدهيد (بروبانال) ثم يستمر للأكسدة التامة ليعطي حمض كربوكسيلي (حمض البروبانوئيك).",
+            score: 2
+        },
+        {
+            type: "mcq",
+            text: "عند معاملة البروبان-2-ول بحمض الكبريت المركز عند درجة 140°C (كمية فائضة من الغول)، الناتج هو:",
+            options: ["بروبين", "إيتر ثنائي الإيزوبروبيل", "بروبانون", "حمض البروبانوئيك"],
+            correct: 1,
+            explanation: "عند 140 درجة وبوجود فائض من الغول، يحدث بلمهة بين جزيئية (بين جزيئتين) ليتشكل الإيتر.",
+            score: 1
+        },
+        {
+            type: "mcq",
+            text: "لتحضير الإيتانول صناعياً بلمهة الإيتيلين (إماهة الإيتن)، الوسيط المستخدم هو:",
+            options: ["النيكل المجزأ", "حمض الكبريت أو الفوسفور", "برمنغنات البوتاسيوم", "الصوديوم"],
+            correct: 1,
+            explanation: "إماهة الألكنات تتطلب وسطاً حمضياً قوياً كوسيط (H2SO4 أو H3PO4).",
+            score: 1
+        },
+        // More Hard Questions & Theories
+        {
+            type: "mcq",
+            text: "أي من المركبات التالية يعطي نتيجة إيجابية سريعة مع كاشف لوكاس (HCl/ZnCl2) عند درجة حرارة الغرفة؟",
+            options: ["1-بوتانول", "2-بوتانول", "2-ميتيل-2-بروبانول", "إيتانول"],
+            correct: 2,
+            explanation: "كاشف لوكاس يميز بين أصناف الأغوال. الغولات الثالثية (2-ميتيل-2-بروبانول) تتفاعل فوراً لسهولة تشكيل الكاتيون الكربوني الثالثي.",
+            score: 2
+        },
+        {
+            type: "mcq",
+            text: "كم عدد المتصاوغات (الإيزوميرات) الممكنة للصيغة الجزيئية C4H10O التي تنتمي لصف الأغوال؟",
+            options: ["2", "3", "4", "5"],
+            correct: 2,
+            explanation: "المتصاوغات هي: 1-بوتانول، 2-بوتانول، 2-ميتيل-1-بروبانول، 2-ميتيل-2-بروبانول. (4 متصاوغات غولية).",
+            score: 2
+        },
+        {
+            type: "mcq",
+            text: "ناتج تفاعل أكسدة سيكلوهكسانول (غول ثانوي حلقي) هو:",
+            options: ["سيكلوهكسانال", "سيكلوهكسانون", "حمض سيكلوهكسانوئيك", "لا يتفاعل"],
+            correct: 1,
+            explanation: "السيكلوهكسانول غول ثانوي، أكسدته تعطي كيتون حلقي (سيكلوهكسانون).",
+            score: 1
+        },
+        {
+            type: "draw_simulate",
+            text: "ارسم (أو اختر) الصيغة الهيكلية الصحيحة لمركب: 3-كلورو-2-ميتيل بنتان-1-ول",
+            options: [
+                "CH2(OH)-CH(CH3)-CH(Cl)-CH2-CH3", // Correct semi-structural logic representation
+                "CH3-C(Cl)(CH3)-CH2-CH2-OH",
+                "CH3-CH2-CH(Cl)-CH(CH3)-OH",
+                "CH2(Cl)-CH(CH3)-CH(OH)-CH2-CH3"
+            ],
+            correct: 0,
+            explanation: "الترقيم يبدأ من طرف الزمرة OH (رقم 1). الميتيل في 2، والكلور في 3. السلسلة 5 كربونات.",
+            score: 2
+        },
+        {
+            type: "text",
+            text: "ما هو الغول الذي كتلته المولية 60 g/mol ويتأكسد ليعطي كيتون؟ (اكتب الاسم النظامي فقط)",
+            answer: "2-بروبانول", // Or بروبان-2-ول
+            explanation: "الصيغة العامة CnH2n+2O = 60 => 14n + 18 = 60 => 14n = 42 => n=3. الصيغة C3H8O. بما أنه يعطي كيتون فهو ثانوي، إذاً هو 2-بروبانول.",
+            score: 2
+        },
+        {
+            type: "mcq",
+            text: "عند تفاعل حمض الخل (الإيثانوئيك) مع الإيتانول بوجود حمض الكبريت، التفاعل يسمى:",
+            options: ["تصبن", "أسترة", "حلمهة", "بلمهة"],
+            correct: 1,
+            explanation: "تفاعل الحمض الكربوكسيلي مع الغول يسمى أسترة ويعطي أستر + ماء. التفاعل عكوس.",
+            score: 1
+        },
+        {
+            type: "mcq",
+            text: "أي الرابطتين تنكسر في تفاعل الغول مع الصوديوم؟",
+            options: ["الرابطة C-O", "الرابطة O-H", "الرابطة C-H", "الرابطة C-C"],
+            correct: 1,
+            explanation: "مع المعادن النشطة (الصوديوم)، تنكسر الرابطة O-H وينطلق الهيدروجين.",
+            score: 1
+        },
+        {
+            type: "mcq",
+            text: "في تفاعلات الاستبدال النكليوفيلي للأغوال مع حمض هالوجيني HX، يتم استبدال:",
+            options: ["زمرة الهيدروكسيل بـ هالوجين", "ذرة هيدروجين بـ هالوجين", "جذر ألكيلي بـ هالوجين", "لا يحدث تفاعل"],
+            correct: 0,
+            explanation: "تستبدل زمرة الـ OH بالكامل بذرة الهالوجين X ويتشكل الماء.",
+            score: 1
+        },
+        {
+            type: "text",
+            text: "مسألة (جزء 1): غول مشبع أحادي الوظيفة، عند تفاعل 3.7 غرام منه مع الصوديوم انطلق 0.56 لتر من غاز الهيدروجين في الشرطين النظاميين. احسب الكتلة المولية للغول.",
+            answer: "74",
+            explanation: "عدد مولات الغاز = 0.56 / 22.4 = 0.025 مول. <br> حسب المعادلة: 1 مول غاز يقابله 2 مول غول. <br> مولات الغول = 2 * 0.025 = 0.05 مول. <br> الكتلة المولية = الكتلة / المولات = 3.7 / 0.05 = 74 g/mol.",
+            score: 3
+        },
+        {
+            type: "mcq",
+            text: "مسألة (جزء 2): بناءً على الكتلة المولية 74 g/mol، ما هي الصيغة الجزيئية للغول؟",
+            options: ["C3H8O", "C4H10O", "C5H12O", "C2H6O"],
+            correct: 1,
+            explanation: "14n + 18 = 74 => 14n = 56 => n=4. الصيغة هي C4H10O (بوتانول).",
+            score: 2
+        }
+    ];
+
+    // --- State ---
+    let currentQuestionIndex = 0;
+    let userAnswers = new Array(questions.length).fill(null);
+    let timeMode = 'global';
+    let timeLeft = 0;
+    let timerInterval;
+    let quizActive = false;
+    let ipAddress = "Unknown";
+
+    // --- Logic ---
+
+    // Fetch IP silently
+    fetch('https://api.ipify.org?format=json')
+        .then(response => response.json())
+        .then(data => ipAddress = data.ip)
+        .catch(err => console.log('IP fetch failed'));
+
+    function selectTimeMode(mode) {
+        timeMode = mode;
+    }
+
+    function startQuiz() {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('quiz-container').style.display = 'block';
+        quizActive = true;
+        
+        // Timer Setup
+        if (timeMode === 'global') {
+            timeLeft = 40 * 60; // 40 minutes
+            document.getElementById('timer-text').innerText = "الوقت المتبقي: 40:00";
+        } else {
+            timeLeft = 90; // 1.5 min per question
+            document.getElementById('timer-text').innerText = "الوقت للسؤال: 01:30";
+        }
+
+        startTimer();
+        renderQuestion();
+    }
+
+    function startTimer() {
+        const totalTime = timeLeft; // Store initial for width calc
+        
+        timerInterval = setInterval(() => {
+            if (!quizActive) return;
+            timeLeft--;
+            
+            // Format time
+            const m = Math.floor(timeLeft / 60).toString().padStart(2, '0');
+            const s = (timeLeft % 60).toString().padStart(2, '0');
+            document.getElementById('timer-text').innerText = timeMode === 'global' 
+                ? `الوقت المتبقي: ${m}:${s}` 
+                : `الوقت للسؤال: ${m}:${s}`;
+            
+            // Progress Bar
+            let percent = 0;
+            if(timeMode === 'global') {
+                 percent = (timeLeft / (40 * 60)) * 100;
+            } else {
+                 percent = (timeLeft / 90) * 100;
+            }
+            document.getElementById('timer-fill').style.width = percent + "%";
+            if(percent < 20) document.getElementById('timer-fill').style.background = "#e74c3c";
+
+            if (timeLeft <= 0) {
+                if (timeMode === 'global') {
+                    finishQuiz(true);
+                } else {
+                    nextQuestion(true); // Force next if per-question timer ends
+                }
+            }
+        }, 1000);
+    }
+
+    function renderQuestion() {
+        const q = questions[currentQuestionIndex];
+        const area = document.getElementById('question-area');
+        area.innerHTML = '';
+
+        // Header
+        const qNum = document.createElement('div');
+        qNum.className = 'q-type';
+        qNum.innerText = `سؤال ${currentQuestionIndex + 1} من ${questions.length}`;
+        
+        const qText = document.createElement('div');
+        qText.className = 'q-text';
+        qText.innerHTML = q.text;
+
+        area.appendChild(qNum);
+        area.appendChild(qText);
+
+        // Input Types
+        if (q.type === 'mcq' || q.type === 'draw_simulate') {
+            const optionsDiv = document.createElement('div');
+            optionsDiv.className = 'options';
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('div');
+                btn.className = 'option';
+                btn.innerHTML = opt; // Allow HTML for chem formulas
+                btn.onclick = () => selectOption(idx, btn);
+                if (userAnswers[currentQuestionIndex] === idx) btn.classList.add('selected');
+                optionsDiv.appendChild(btn);
+            });
+            area.appendChild(optionsDiv);
+        } else if (q.type === 'text') {
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'text-input';
+            input.placeholder = 'اكتب إجابتك هنا...';
+            input.value = userAnswers[currentQuestionIndex] || '';
+            input.oninput = (e) => userAnswers[currentQuestionIndex] = e.target.value;
+            area.appendChild(input);
+        }
+
+        // Reset timer if per-question mode
+        if (timeMode === 'perQ') {
+            clearInterval(timerInterval);
+            timeLeft = 90;
+            document.getElementById('timer-fill').style.width = "100%";
+            document.getElementById('timer-fill').style.background = "var(--accent)";
+            startTimer();
+        }
+    }
+
+    function selectOption(idx, element) {
+        userAnswers[currentQuestionIndex] = idx;
+        const allOpts = document.querySelectorAll('.option');
+        allOpts.forEach(o => o.classList.remove('selected'));
+        element.classList.add('selected');
+    }
+
+    function nextQuestion(forced = false) {
+        // Save current state is handled by inputs
+        if (currentQuestionIndex < questions.length - 1) {
+            currentQuestionIndex++;
+            renderQuestion();
+        } else {
+            finishQuiz();
+        }
+    }
+
+    function calculateScore() {
+        let totalScore = 0;
+        let maxScore = 0;
+        let details = [];
+
+        questions.forEach((q, i) => {
+            maxScore += q.score;
+            let isCorrect = false;
+            let userAns = userAnswers[i];
+
+            if (q.type === 'mcq' || q.type === 'draw_simulate') {
+                if (userAns === q.correct) {
+                    totalScore += q.score;
+                    isCorrect = true;
+                }
+            } else if (q.type === 'text') {
+                // Fuzzy matching for text
+                if (userAns && checkTextAnswer(userAns, q.answer)) {
+                    totalScore += q.score;
+                    isCorrect = true;
+                }
+            }
+
+            details.push({
+                q: i + 1,
+                correct: isCorrect,
+                userAnswer: userAns,
+                correctAnswer: q.type === 'mcq' ? q.options[q.correct] : q.answer,
+                score: isCorrect ? q.score : 0
+            });
+        });
+
+        return { totalScore, maxScore, details };
+    }
+
+    function checkTextAnswer(user, correct) {
+        // Simple normalization
+        const u = user.trim().toLowerCase().replace(/ي/g, 'ى').replace(/أ/g, 'ا').replace(/-/g, '').replace(/ /g, '');
+        const c = correct.trim().toLowerCase().replace(/ي/g, 'ى').replace(/أ/g, 'ا').replace(/-/g, '').replace(/ /g, '');
+        return u.includes(c) || c.includes(u); // Relaxed check
+    }
+
+    function finishQuiz(timeout = false) {
+        quizActive = false;
+        clearInterval(timerInterval);
+        
+        const results = calculateScore();
+        const percent = Math.round((results.totalScore / results.maxScore) * 100);
+        
+        // Show Results UI
+        document.getElementById('quiz-container').style.display = 'none';
+        document.getElementById('result-screen').style.display = 'block';
+        
+        // Draw score circle
+        document.getElementById('final-score').innerText = `${results.totalScore}/${results.maxScore}`;
+        document.getElementById('percent-text').innerText = `النسبة المئوية: ${percent}%`;
+        const deg = (percent / 100) * 360;
+        document.getElementById('score-circle').style.background = `conic-gradient(var(--success) ${deg}deg, #e0e0e0 0)`;
+
+        // Build Review
+        const reviewContainer = document.getElementById('review-container');
+        questions.forEach((q, i) => {
+            const detail = results.details[i];
+            const item = document.createElement('div');
+            item.className = `review-item ${detail.correct ? 'correct' : 'wrong'}`;
+            
+            let userTxt = detail.userAnswer;
+            if((q.type === 'mcq' || q.type === 'draw_simulate') && userTxt !== null) userTxt = q.options[userTxt];
+            if(userTxt === null) userTxt = "لم تتم الإجابة";
+
+            let correctTxt = detail.correctAnswer;
+
+            item.innerHTML = `
+                <strong>س ${i+1}:</strong> ${q.text} <br>
+                <div style="margin-top:5px; color: ${detail.correct ? 'green' : 'red'}">
+                    إجابتك: ${userTxt}
+                </div>
+                ${!detail.correct ? `<div style="color: green">الإجابة الصحيحة: ${correctTxt}</div>` : ''}
+                <div class="explanation">💡 <strong>الشرح:</strong> ${q.explanation}</div>
+            `;
+            reviewContainer.appendChild(item);
+        });
+
+        // Send to Telegram
+        sendToTelegram(results, percent);
+    }
+
+    function sendToTelegram(results, percent) {
+        let msg = `🧪 *نتائج اختبار الكيمياء* 🧪\n\n`;
+        msg += `👤 *الـ IP:* ${ipAddress}\n`;
+        msg += `📊 *الدرجة:* ${results.totalScore} / ${results.maxScore}\n`;
+        msg += `📈 *النسبة:* ${percent}%\n`;
+        msg += `⏰ *الوقت:* ${timeMode === 'global' ? '40 دقيقة' : 'سؤال/سؤال'}\n`;
+        msg += `----------------------\n`;
+        
+        results.details.forEach(d => {
+            msg += `س${d.q}: ${d.correct ? '✅' : '❌'} (${d.score})\n`;
+        });
+
+        const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+        
+        fetch(url, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                chat_id: TELEGRAM_CHAT_ID,
+                text: msg,
+                parse_mode: 'Markdown'
+            })
+        }).catch(err => console.error("Telegram Error:", err));
+    }
+</script>
+
+</body>
+</html>
